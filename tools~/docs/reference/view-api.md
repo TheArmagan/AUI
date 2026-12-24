@@ -46,7 +46,7 @@ void SetAttach(int mode);              // ATTACH_NONE, ATTACH_WRIST_LEFT, ATTACH
 int  GetAttach();                      // ATTACH_NONE on a view built without attach
 void SetAttachCorner(int corner);      // CORNER_BOTTOM_LEFT, CORNER_BOTTOM_RIGHT, CORNER_TOP_LEFT, CORNER_TOP_RIGHT
 void SetAttachDistance(float metres);  // corner, follow, front; clamped to 0.2 .. 3
-void SetAttachOffset(Vector3 offset);  // wrist: metres from the hand; x right, y up, z toward the head
+void SetAttachOffset(Vector3 offset);  // wrist: metres from the hand; x right, y up to the lower edge, z toward the head
 ```
 
 These need `attach` on the `<view>`, and `attach="none"` is enough: the attribute is what bakes

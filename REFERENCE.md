@@ -856,10 +856,11 @@ nothing per frame and a followed panel has to; the same escape hatch as `AuiInpu
 `enabled` false whenever there is nothing to move (view hidden, mode `none`, a `front` view after
 its placement). Baked, hidden fields: `view`, `rootCanvas`, `rootCollider`, `interactive` (the
 view has at least one signal), `mode`, `corner`, `distance`. Tuning fields, public and shown,
-never written by the builder: `wristOffset` (0, 0.07, 0.03), `wristRange` 0.6, `wristShowAngle`
-24, `wristHideAngle` 36, `cornerAngles` (27, 15, VR only), `cornerMargin` 0.03, `cornerMaxFraction`
-0.9, `followDrop` 0.12, `followAngle` 38,
-`followSlack` 0.45, `followSpeed` 5. Entry points called by the view: `_OnViewShown()` (from
+never written by the builder: `scaleWithAvatar` true, `wristOffset` (0, 0.07, 0.03), `wristRange`
+0.6, `wristShowAngle` 24, `wristHideAngle` 36, `wristShowDelay` 0.12, `wristHideDelay` 0.3,
+`wristGrowTime` 0.12, `wristSmoothing` 12, `cornerAngles` (27, 15, VR only), `cornerMargin` 0.03,
+`cornerMaxFraction` 0.9, `cornerSmoothing` 12 (VR only), `frontMaxPitch` 35, `followDrop` 0.12,
+`followAngle` 38, `followSlack` 0.45, `followSpeed` 5. Entry points called by the view: `_OnViewShown()` (from
 `Show` / `ShowInstant`), `_OnViewHidden()` (from `Hide` / `HideInstant`), `_OnChanged()` (from the
 `SetAttach*` setters); all of them are safe before its own `Start`.
 
@@ -869,12 +870,25 @@ never written by the builder: `wristOffset` (0, 0.07, 0.03), `wristRange` 0.6, `
   which belong to Show/Hide and its tweens.
 - `PostLateUpdate`, not `Update`: tracking data for the frame is final only after VRChat's own
   late update, and a head-locked panel placed earlier trails the head by a frame.
-- Wrist modes read the hand's tracked POSITION only. The pose is the hand position plus
-  `wristOffset` in head space (x right, y up, z toward the head), facing the head; it shows while
-  the hand is within `wristRange` of the head and the gaze is within `wristShowAngle` of it, and
-  hides past `wristHideAngle` (the gap is the hysteresis). Hand rotation is not used because it
-  differs between controllers and avatar bones differ between rigs. Outside VR (`IsUserInVR`
-  false) a wrist mode behaves as `corner`.
+- `scaleWithAvatar` (0.3.0): `size = GetAvatarEyeHeightAsMeters() / 1.6` multiplies the root's own
+  scale and every distance of the wrist, `follow`, `front` and VR `corner` modes. VRChat stretches
+  the playspace to the avatar, so with fixed metres a tall avatar's hand was never within
+  `wristRange`. The scale found when a mode starts is kept and given back by `none` and by the
+  desktop corner; author code must not write the root's `localScale` in the other modes.
+- The per-frame work of each mode takes plain poses (`_TickWrist`, `_TickCornerVR`, `_TickFollow`,
+  `_PlaceFrontOf`), so `Tests/Editor/AuiAttachTests.cs` drives them without a headset.
+- Wrist modes read the hand's tracked POSITION only. `wristOffset` goes from the hand to the middle
+  of the view's LOWER EDGE (x right, y up, z toward the head), so a tall view does not cover the
+  hand; the view is turned to the head around that edge. Up is the world's, not the head's, so head
+  tilt does not swing it; the head's up takes over when the hand is almost straight below or the
+  player is past the vertical. It shows once the hand has been within `wristRange` of the head and
+  within `wristShowAngle` of the gaze for `wristShowDelay`, and hides after `wristHideDelay` outside
+  1.2 times the range or past `wristHideAngle` from both the hand and the view. It grows from the
+  hand and shrinks back over `wristGrowTime`; the collider is off while it shrinks. The hand is
+  smoothed in the playspace (`TrackingDataType.Origin`), so walking and snap turns add no lag; the
+  rate is `wristSmoothing` plus 900 per metre of error, about 3 cm behind a hand at 1 m/s. Hand
+  rotation is not used because it differs between controllers and avatar bones differ between rigs.
+  Outside VR (`IsUserInVR` false) a wrist mode behaves as `corner`.
 - `corner` on desktop (`VRCCameraSettings.ScreenCamera` present and not `StereoEnabled`, player not
   in VR): placed from the screen camera's frustum every frame, since the FOV slider and the window
   can change while it is up. Half-height at depth d is `d * tan(FieldOfView / 2)` (vertical FOV),
@@ -884,15 +898,22 @@ never written by the builder: `wristOffset` (0, 0.07, 0.03), `wristRange` 0.6, `
   until the view takes at most `cornerMaxFraction` of the screen either way, and never under 1.5x
   the near clip. Fixed angles used to put it a third of the way in at 60 degrees and past the
   edge at narrow FOVs. Measured in ClientSim at FOV 60 and 100 (16:9): the outer corner lands at
-  viewport (0.983, 0.970), i.e. exactly the margin. In VR: along head rotation times
-  `Euler(+-cornerAngles.y, +-cornerAngles.x, 0)`, at `distance`, and ROTATED AS THE HEAD IS, that is parallel to the view plane, not turned toward
-  the eye. Turned toward the eye, a wide desktop FOV sheared the panel into a trapezoid at 27
-  degrees off axis (seen in ClientSim). `follow`: yaw-only heading, `distance` ahead, `followDrop` below eye height;
-  it rests until the heading to the panel is off by more than `followAngle` or the head moved
-  more than `followSlack` from where the rest pose was chosen, then lerps at `followSpeed` until
-  within 1 cm. Looking straight up or down keeps the last pose. `front`: head position plus
-  forward times `distance`, once per show; the same math as `AuiInputPanel.Show`, which is left
-  as it is because that panel is two canvases under a root and not an `AuiView`.
+  viewport (0.983, 0.970), i.e. exactly the margin. In VR: along the head's rotation, smoothed in
+  the playspace at `cornerSmoothing`, times `Euler(+-cornerAngles.y, +-cornerAngles.x, 0)`, at
+  `distance`, and rotated as that smoothed head is, that is parallel to the view plane, not turned
+  toward the eye. Turned toward the eye, a wide desktop FOV sheared the panel into a trapezoid at
+  27 degrees off axis (seen in ClientSim).
+- `follow`: yaw-only heading, `distance` ahead, `followDrop` below eye height; it rests until the
+  heading to the panel is off by more than `followAngle` or the head moved more than `followSlack`
+  from where the rest pose was chosen. Then it glides as yaw, radius and height AROUND THE HEAD,
+  with `1 - exp(-followSpeed * dt)`, until within 1 degree and 1 cm and the head is slower than
+  0.3 m/s. Up to 0.2.1 it lerped a world point: 0.8 m behind a player walking at 4 m/s, through the
+  face after an about-turn, and at a speed that depended on the frame rate. A view further off than
+  3 radii plus the slack (a teleport) is placed at once. Looking straight up or down keeps the last
+  heading.
+- `front`: once per show, `distance` along the gaze, without the head's roll and with the pitch
+  clamped to `frontMaxPitch`, so it is never slanted or in the floor. `AuiInputPanel.Show` keeps its
+  own simpler placement: that panel is two canvases under a root and not an `AuiView`.
 - After a hide it keeps following through the fade and sleeps `hideDur + 0.05` s later, guarded
   by a sequence number so a Show inside the fade is not put to sleep.
 - `rootCollider` is enabled only when `interactive`. AUI cannot choose which hand's laser hits a
@@ -1394,12 +1415,13 @@ heap; that the per-element material costs one batch break per masked element, wh
 expected price; that TMP renders a rich label's tags in the live client and the stripped-tag
 measurement gives the box the label needs.
 
-`attach` has less behind it than the list above: `AuiAttach` compiles under UdonSharp (every field
-an exported symbol, `_postLateUpdate` an entry point) and the analyzer tests pass, and that is
-all. It has not run in ClientSim or in the real client. Open in particular: where a wrist view
-sits relative to the hand and whether the glance thresholds (`wristRange` 0.6 m, show 24 degrees,
-hide 36) feel right in VR; laser interaction with a wrist view that has controls, since AUI cannot
-choose which hand's laser hits it; jitter of `corner` and wrist views in the real client
-(`PostLateUpdate` is the reasoned choice, not a measured one); how `follow` feels with its default
-angle, slack and speed; the cost of the per-frame update on Quest; component add and remove
+`attach` has less behind it than the list above. The arithmetic and timing of every mode are tested
+with made-up poses (`AuiAttachTests`), the wrist mode also as compiled Udon, and the mode switches
+in ClientSim on desktop. No version since 0.3.0 has been seen in a headset. Open in particular:
+whether `wristOffset`, the glance thresholds and delays and the smoothing (`wristSmoothing`,
+`cornerSmoothing`, both chosen by calculation) feel right in VR; whether a hand's distance from the
+head really grows with the avatar's eye height as `scaleWithAvatar` assumes; laser interaction with
+a wrist view that has controls, since AUI cannot choose which hand's laser hits it; jitter in the
+real client (`PostLateUpdate` is the reasoned choice, not a measured one); how `follow` feels with
+its default angle, slack and speed; the cost of the per-frame update on Quest; component add and remove
 across rebuilds with a scene instance holding overrides.

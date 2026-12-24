@@ -473,21 +473,29 @@ metres from the head, 0.2 to 3, default 0.6; it applies to `corner`, `follow` an
 
 How each mode behaves:
 
-- `wrist-left` / `wrist-right` use the hand's tracked position only. The view sits a few
-  centimetres above the hand, always faces the head, and appears while the hand is within 0.6 m
-  of the head and the player is looking at it (within 24 degrees; it hides again past 36). It does
-  not read the hand's rotation, which differs between controllers and avatar rigs. A view that is
-  out of sight has its canvas and collider disabled; its content and bindings are untouched.
+- `wrist-left` / `wrist-right` use the hand's tracked position only. The view stands upright, its
+  lower edge a few centimetres above the hand whatever its height, and faces the head. It grows out
+  of the hand once the hand is within 0.6 m of the head and the player has looked at it for a
+  moment (within 24 degrees), and shrinks back 0.3 s after they look away from both the hand and
+  the view (past 36 degrees). Trembling of the hand is smoothed out. It does not read the hand's
+  rotation, which differs between controllers and avatar rigs. A view that is out of sight has its
+  canvas and collider disabled; its content and bindings are untouched.
 - `corner` is head-locked and parallel to the view plane. On desktop it sits flush in that corner
   of the screen, whatever the player's FOV and window shape (read every frame from
   `VRCCameraSettings.ScreenCamera`), `cornerMargin` (3% of the screen height) in from the edges, at
   `attach-distance`, or further out if the view would otherwise take more than `cornerMaxFraction`
   (90%) of the screen. In VR, which has no screen corner, it is `cornerAngles` (27, 15) degrees
-  from the centre of the view.
+  from the centre of the view, and trails the head a little (`cornerSmoothing`) so that it does not
+  shake with it.
 - `follow` stays level (yaw only), 0.12 m below eye height. It moves only after the player has
-  turned more than 38 degrees away from it or walked more than 0.45 m, then glides to the new
-  spot.
-- `front` is placed by `Show()` and `ShowInstant()` and is not moved again until the next one.
+  turned more than 38 degrees away from it or walked more than 0.45 m, then glides around them to
+  the new spot. It stays in front of a player who keeps walking.
+- `front` is placed by `Show()` and `ShowInstant()` and is not moved again until the next one. It is
+  upright and at most 35 degrees (`frontMaxPitch`) above or below eye level.
+
+All sizes and distances are for an avatar with its eyes at 1.6 m. For others the view and its
+distances scale along (`scaleWithAvatar`), so it looks the same to everyone; only the corner of a
+flat screen needs no scaling. Do not set the root's `localScale` yourself while a view is attached.
 
 From code, on a view whose markup has `attach` (`attach="none"` is enough):
 
@@ -495,14 +503,14 @@ From code, on a view whose markup has `attach` (`attach="none"` is enough):
 SetAttach(ATTACH_FOLLOW);                 // ATTACH_NONE, _WRIST_LEFT, _WRIST_RIGHT, _CORNER, _FOLLOW, _FRONT
 SetAttachCorner(CORNER_TOP_RIGHT);        // CORNER_BOTTOM_LEFT, _BOTTOM_RIGHT, _TOP_LEFT, _TOP_RIGHT
 SetAttachDistance(1.2f);                  // clamped to 0.2 .. 3
-SetAttachOffset(new Vector3(0f, 0.09f, 0.03f));   // wrist: metres from the hand; x right, y up, z toward the head
+SetAttachOffset(new Vector3(0f, 0.09f, 0.03f));   // wrist: metres from the hand; x right, y up to the lower edge, z toward the head
 int mode = GetAttach();
 ```
 
 The attribute is what makes the builder add the `AuiAttach` component to the prefab root. Without
 it `SetAttach` logs one warning and does nothing, because a component cannot be added in-world.
-The component's other numbers (the wrist offset, range and angles, the corner angles, the follow
-drop, angle, slack and speed) are public fields on it; set them in the inspector on the prefab or
+The component's other numbers (the wrist offset, range, angles, delays and smoothing, the corner
+angles and smoothing, the front pitch, the follow drop, angle, slack and speed) are public fields on it; set them in the inspector on the prefab or
 on a scene instance, and they survive rebuilds. The builder rewrites only the mode, the corner and
 the distance.
 

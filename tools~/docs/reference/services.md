@@ -80,13 +80,20 @@ below are yours: set them on the prefab or on a scene instance, and a rebuild le
 
 | Field | Default | Meaning |
 |---|---|---|
-| `wristOffset` | `(0, 0.07, 0.03)` | wrist: metres from the hand, in head space. x right, y up, z toward the head |
+| `scaleWithAvatar` | `true` | scale the view and its distances with the avatar's eye height; all metres here are for 1.6 m. A corner on a flat screen is not affected |
+| `wristOffset` | `(0, 0.07, 0.03)` | wrist: metres from the hand. x right, y up to the view's lower edge, z toward the head |
 | `wristRange` | `0.6` | wrist: the hand must be this close to the head (metres) for the view to show |
 | `wristShowAngle` | `24` | wrist: degrees between the gaze and the hand at which the view appears |
-| `wristHideAngle` | `36` | wrist: degrees at which it disappears again. Larger than the show angle so it does not flicker at the edge |
+| `wristHideAngle` | `36` | wrist: degrees at which it disappears again, from the hand or the view, whichever is nearer to the gaze. Larger than the show angle so it does not flicker at the edge |
+| `wristShowDelay` | `0.12` | wrist: seconds of looking before it appears |
+| `wristHideDelay` | `0.3` | wrist: seconds of looking away before it disappears |
+| `wristGrowTime` | `0.12` | wrist: seconds to grow out of the hand or shrink back, `0` switches at once |
+| `wristSmoothing` | `12` | wrist: calms the trembling of a still hand. Lower is calmer, `0` is off |
 | `cornerAngles` | `(27, 15)` | corner, VR only: degrees from the centre of the player's view, x sideways, y up or down |
 | `cornerMargin` | `0.03` | corner, desktop: gap to the screen's edges, as a fraction of the screen height |
 | `cornerMaxFraction` | `0.9` | corner, desktop: the most of the screen the view may take; a bigger one is pushed further away |
+| `cornerSmoothing` | `12` | corner, VR only: how fast it catches up with the head. Lower is calmer, `0` bolts it to the head |
+| `frontMaxPitch` | `35` | front: placed at most this many degrees above or below eye level |
 | `followDrop` | `0.12` | follow: metres below eye level |
 | `followAngle` | `38` | follow: the view recentres once the player has turned this far from it (degrees) |
 | `followSlack` | `0.45` | follow: or once they have moved this far from where it was placed for (metres) |

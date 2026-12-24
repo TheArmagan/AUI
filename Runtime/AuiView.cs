@@ -462,7 +462,7 @@ namespace Armagan.AUI
             attach._OnChanged();
         }
 
-        /// <summary>Wrist mode: metres from the hand in head space (x right, y up, z toward the head).</summary>
+        /// <summary>Wrist mode: metres from the hand (x right, y up to the view's lower edge, z toward the head).</summary>
         public void SetAttachOffset(Vector3 offset)
         {
             if (!HasAttach()) return;

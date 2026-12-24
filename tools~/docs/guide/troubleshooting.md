@@ -78,8 +78,8 @@ transform is scaling the view.
 ## A wrist view never appears
 
 Outside VR there is no wrist: the view sits in its `attach-corner` instead. In VR it shows only
-while the hand is within 0.6 m of the head and the player is looking at it, so raise the hand
-into view. `wristRange`, `wristShowAngle` and `wristHideAngle` on the view's
+while the hand is within 0.6 m of the head (more for a tall avatar) and the player is looking at it,
+so raise the hand into view. `wristRange`, `wristShowAngle` and `wristHideAngle` on the view's
 [`AuiAttach`](/reference/services#auiattach) component widen that. The view also has to be shown:
 one with `start-hidden` stays hidden until `Show()`.
 
