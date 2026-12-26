@@ -57,6 +57,7 @@ namespace Armagan.AUI
         private float _rootW, _rootH;
         private bool[] _shown;         // display / hidden / if gate; pages and repeat rows are handled by their own tables
         private bool[] _textDirty;
+        private bool[] _textWritten;   // written by SetElemText since the last language change, so its size was measured, not baked
         private bool[] _placed;
         private float[] _rawW, _rawH;  // current raw sizes (baked per language, or measured)
         private float[] _lw, _lh;      // measured intrinsic after override and clamp
@@ -82,7 +83,7 @@ namespace Armagan.AUI
                 Debug.LogWarning("[AUI] " + name + ": layout tables do not match the element count; runtime layout is off. Rebuild the view.");
                 return;
             }
-            _shown = new bool[n]; _textDirty = new bool[n]; _placed = new bool[n];
+            _shown = new bool[n]; _textDirty = new bool[n]; _textWritten = new bool[n]; _placed = new bool[n];
             _rawW = new float[n]; _rawH = new float[n]; _lw = new float[n]; _lh = new float[n];
             _availW = new float[n]; _inner = new float[n];
             _rx = new float[n]; _ry = new float[n]; _rw = new float[n]; _rh = new float[n];
@@ -220,8 +221,16 @@ namespace Armagan.AUI
         {
             if (!_started) { _auiStashI = elem; _auiStashS = value; _AuiStart(); elem = _auiStashI; value = _auiStashS; }
             if (elemText == null || elem < 0 || elem >= elemText.Length || elemText[elem] == null) return;
+            // THE SAME WORDS AGAIN COST NOTHING. A repaint writes every text it owns, and each write
+            // used to mark the view dirty, so a repaint that changed nothing still solved the whole
+            // layout. The first write always goes through, so it is always measured. One still waiting
+            // to be measured is skipped only while it is inactive (a closed modal, another page): a
+            // solve cannot measure it there, its dirty bit stays, and showing it schedules the solve.
+            if (_layoutReady && _textWritten[elem] && elemText[elem].text == value &&
+                (!_textDirty[elem] || !elemText[elem].gameObject.activeInHierarchy)) return;
             elemText[elem].text = value;
             if (!_layoutReady) return;
+            _textWritten[elem] = true;
             // Any text written at runtime is re-measured, bound or literal; the runtime-text flag
             // only records which ones the compiler expected to change.
             if (layKind[elem] == LK_TEXT) { _textDirty[elem] = true; MarkLayoutDirty(); }
@@ -842,6 +851,9 @@ namespace Armagan.AUI
             int l = lang != null ? lang.GetLanguage() : 0;
             if (l == _layLang && _solveCount > 0) return;
             _layLang = l;
+            // The keyed texts were just rewritten without being measured, so the next write of any
+            // text must measure again even when the words match.
+            for (int e = 0; e < _textWritten.Length; e++) _textWritten[e] = false;
             LoadLanguageSizes();
             MarkLayoutDirty();
         }

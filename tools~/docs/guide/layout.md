@@ -129,7 +129,8 @@ put in it: raise the view's `width`/`height`, or give the offending text a `max-
 
 The solver runs again in-world. These all trigger a re-solve:
 
-- setting any text (a generated setter, or `SetText`)
+- setting any text (a generated setter, or `SetText`) to different words; writing the text it already
+  shows costs no solve since 0.3.1
 - `SetActiveElem(elem, false)` / `SetDisplay`
 - `SetRepeatCount(repeat, n)`
 - a page entering

@@ -605,6 +605,12 @@ nested view's host giving it a new size. Setters call `MarkLayoutDirty()`, which
 solves once on `Relayout()` or `SetAutoRelayout(true)`. `_AuiStart` ends with a synchronous solve,
 so the initial binding values and the player's language are laid out before the first frame.
 
+Writing the same words again does not trigger one (0.3.1). `SetElemText` returns early when the
+element was already written at runtime, the text is identical, and it is either measured (no dirty
+bit left) or inactive, where a solve could not measure it anyway. So a repaint that changes nothing
+costs its string compares and no solve. A language change clears the "already written" marks, so the
+first write after it always measures.
+
 Text a setter changed is measured through `LayoutUtility.GetPreferredWidth/Height` on the label's
 RectTransform (TMP's own `GetPreferredValues` is not exposed to Udon; `TextMeshProUGUI` implements
 `ILayoutElement`, so `LayoutUtility` asks it). A wrapped text is first given the width it wraps at
